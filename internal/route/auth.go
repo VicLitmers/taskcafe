@@ -127,7 +127,16 @@ func (h *TaskcafeHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(requestData.Password))
+	// Check if user has a password (not OAuth-only user)
+	if !user.PasswordHash.Valid {
+		log.WithFields(log.Fields{
+			"username": requestData.Username,
+		}).Warn("attempt to login with OAuth-only account using password")
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash.String), []byte(requestData.Password))
 	if err != nil {
 		log.WithFields(log.Fields{
 			"username": requestData.Username,

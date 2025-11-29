@@ -57,7 +57,7 @@ func (q *Queries) CreateInvitedUser(ctx context.Context, email string) (UserAcco
 
 const createUserAccount = `-- name: CreateUserAccount :one
 INSERT INTO user_account(full_name, initials, email, username, created_at, password_hash, role_code, active)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
 `
 
 type CreateUserAccountParams struct {
@@ -96,6 +96,9 @@ func (q *Queries) CreateUserAccount(ctx context.Context, arg CreateUserAccountPa
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -174,7 +177,7 @@ func (q *Queries) DoesUserExist(ctx context.Context, arg DoesUserExistParams) (b
 }
 
 const getAllUserAccounts = `-- name: GetAllUserAccounts :many
-SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active FROM user_account WHERE username != 'system'
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE username != 'system'
 `
 
 func (q *Queries) GetAllUserAccounts(ctx context.Context) ([]UserAccount, error) {
@@ -199,6 +202,9 @@ func (q *Queries) GetAllUserAccounts(ctx context.Context) ([]UserAccount, error)
 			&i.RoleCode,
 			&i.Bio,
 			&i.Active,
+			&i.OauthProvider,
+			&i.OauthID,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -284,7 +290,7 @@ func (q *Queries) GetInvitedUserByEmail(ctx context.Context, email string) (User
 }
 
 const getMemberData = `-- name: GetMemberData :many
-SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active FROM user_account
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account
   WHERE username != 'system'
   AND user_id NOT IN (SELECT user_id FROM project_member WHERE project_id = $1)
 `
@@ -311,6 +317,9 @@ func (q *Queries) GetMemberData(ctx context.Context, projectID uuid.UUID) ([]Use
 			&i.RoleCode,
 			&i.Bio,
 			&i.Active,
+			&i.OauthProvider,
+			&i.OauthID,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -375,7 +384,7 @@ func (q *Queries) GetRoleForUserID(ctx context.Context, userID uuid.UUID) (GetRo
 }
 
 const getUserAccountByEmail = `-- name: GetUserAccountByEmail :one
-SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active FROM user_account WHERE email = $1
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE email = $1
 `
 
 func (q *Queries) GetUserAccountByEmail(ctx context.Context, email string) (UserAccount, error) {
@@ -394,12 +403,15 @@ func (q *Queries) GetUserAccountByEmail(ctx context.Context, email string) (User
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getUserAccountByID = `-- name: GetUserAccountByID :one
-SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active FROM user_account WHERE user_id = $1
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE user_id = $1
 `
 
 func (q *Queries) GetUserAccountByID(ctx context.Context, userID uuid.UUID) (UserAccount, error) {
@@ -418,12 +430,15 @@ func (q *Queries) GetUserAccountByID(ctx context.Context, userID uuid.UUID) (Use
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getUserAccountByUsername = `-- name: GetUserAccountByUsername :one
-SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active FROM user_account WHERE username = $1
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE username = $1
 `
 
 func (q *Queries) GetUserAccountByUsername(ctx context.Context, username string) (UserAccount, error) {
@@ -442,6 +457,9 @@ func (q *Queries) GetUserAccountByUsername(ctx context.Context, username string)
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -471,7 +489,7 @@ func (q *Queries) HasAnyUser(ctx context.Context) (bool, error) {
 const setFirstUserActive = `-- name: SetFirstUserActive :one
 UPDATE user_account SET active = true WHERE user_id = (
   SELECT user_id from user_account WHERE active = false LIMIT 1
-) RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active
+) RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
 `
 
 func (q *Queries) SetFirstUserActive(ctx context.Context) (UserAccount, error) {
@@ -490,12 +508,15 @@ func (q *Queries) SetFirstUserActive(ctx context.Context) (UserAccount, error) {
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const setUserActiveByEmail = `-- name: SetUserActiveByEmail :one
-UPDATE user_account SET active = true WHERE email = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active
+UPDATE user_account SET active = true WHERE email = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
 `
 
 func (q *Queries) SetUserActiveByEmail(ctx context.Context, email string) (UserAccount, error) {
@@ -514,12 +535,15 @@ func (q *Queries) SetUserActiveByEmail(ctx context.Context, email string) (UserA
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const setUserPassword = `-- name: SetUserPassword :one
-UPDATE user_account SET password_hash = $2 WHERE user_id = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active
+UPDATE user_account SET password_hash = $2 WHERE user_id = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
 `
 
 type SetUserPasswordParams struct {
@@ -543,13 +567,16 @@ func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const updateUserAccountInfo = `-- name: UpdateUserAccountInfo :one
 UPDATE user_account SET bio = $2, full_name = $3, initials = $4, email = $5
-  WHERE user_id = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active
+  WHERE user_id = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
 `
 
 type UpdateUserAccountInfoParams struct {
@@ -582,13 +609,16 @@ func (q *Queries) UpdateUserAccountInfo(ctx context.Context, arg UpdateUserAccou
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const updateUserAccountProfileAvatarURL = `-- name: UpdateUserAccountProfileAvatarURL :one
 UPDATE user_account SET profile_avatar_url = $2 WHERE user_id = $1
-  RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active
+  RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
 `
 
 type UpdateUserAccountProfileAvatarURLParams struct {
@@ -612,12 +642,15 @@ func (q *Queries) UpdateUserAccountProfileAvatarURL(ctx context.Context, arg Upd
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const updateUserRole = `-- name: UpdateUserRole :one
-UPDATE user_account SET role_code = $2 WHERE user_id = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active
+UPDATE user_account SET role_code = $2 WHERE user_id = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
 `
 
 type UpdateUserRoleParams struct {
@@ -641,6 +674,306 @@ func (q *Queries) UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) 
 		&i.RoleCode,
 		&i.Bio,
 		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
 	)
 	return i, err
 }
+
+// New methods for enhanced authentication
+
+const createUserAccountWithOAuth = `-- name: CreateUserAccountWithOAuth :one
+INSERT INTO user_account(full_name, email, username, created_at, role_code, active, oauth_provider, oauth_id, initials)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
+`
+
+type CreateUserAccountWithOAuthParams struct {
+	FullName      string    `json:"full_name"`
+	Email         string    `json:"email"`
+	Username      string    `json:"username"`
+	CreatedAt     time.Time `json:"created_at"`
+	RoleCode      string    `json:"role_code"`
+	Active        bool      `json:"active"`
+	OauthProvider string    `json:"oauth_provider"`
+	OauthID       string    `json:"oauth_id"`
+	Initials      string    `json:"initials"`
+}
+
+func (q *Queries) CreateUserAccountWithOAuth(ctx context.Context, arg CreateUserAccountWithOAuthParams) (UserAccount, error) {
+	row := q.db.QueryRowContext(ctx, createUserAccountWithOAuth,
+		arg.FullName,
+		arg.Email,
+		arg.Username,
+		arg.CreatedAt,
+		arg.RoleCode,
+		arg.Active,
+		arg.OauthProvider,
+		arg.OauthID,
+		arg.Initials,
+	)
+	var i UserAccount
+	err := row.Scan(
+		&i.UserID,
+		&i.CreatedAt,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.ProfileBgColor,
+		&i.FullName,
+		&i.Initials,
+		&i.ProfileAvatarUrl,
+		&i.RoleCode,
+		&i.Bio,
+		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getUserAccountByOAuth = `-- name: GetUserAccountByOAuth :one
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE oauth_provider = $1 AND oauth_id = $2
+`
+
+type GetUserAccountByOAuthParams struct {
+	OauthProvider sql.NullString `json:"oauth_provider"`
+	OauthID       sql.NullString `json:"oauth_id"`
+}
+
+func (q *Queries) GetUserAccountByOAuth(ctx context.Context, arg GetUserAccountByOAuthParams) (UserAccount, error) {
+	row := q.db.QueryRowContext(ctx, getUserAccountByOAuth, arg.OauthProvider, arg.OauthID)
+	var i UserAccount
+	err := row.Scan(
+		&i.UserID,
+		&i.CreatedAt,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.ProfileBgColor,
+		&i.FullName,
+		&i.Initials,
+		&i.ProfileAvatarUrl,
+		&i.RoleCode,
+		&i.Bio,
+		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const softDeleteUserAccount = `-- name: SoftDeleteUserAccount :one
+UPDATE user_account SET deleted_at = $2 WHERE user_id = $1 RETURNING user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at
+`
+
+type SoftDeleteUserAccountParams struct {
+	UserID    uuid.UUID `json:"user_id"`
+	DeletedAt time.Time `json:"deleted_at"`
+}
+
+func (q *Queries) SoftDeleteUserAccount(ctx context.Context, arg SoftDeleteUserAccountParams) (UserAccount, error) {
+	row := q.db.QueryRowContext(ctx, softDeleteUserAccount, arg.UserID, arg.DeletedAt)
+	var i UserAccount
+	err := row.Scan(
+		&i.UserID,
+		&i.CreatedAt,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.ProfileBgColor,
+		&i.FullName,
+		&i.Initials,
+		&i.ProfileAvatarUrl,
+		&i.RoleCode,
+		&i.Bio,
+		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getActiveUserAccountByID = `-- name: GetActiveUserAccountByID :one
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE user_id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetActiveUserAccountByID(ctx context.Context, userID uuid.UUID) (UserAccount, error) {
+	row := q.db.QueryRowContext(ctx, getActiveUserAccountByID, userID)
+	var i UserAccount
+	err := row.Scan(
+		&i.UserID,
+		&i.CreatedAt,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.ProfileBgColor,
+		&i.FullName,
+		&i.Initials,
+		&i.ProfileAvatarUrl,
+		&i.RoleCode,
+		&i.Bio,
+		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getActiveUserAccountByEmail = `-- name: GetActiveUserAccountByEmail :one
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE email = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetActiveUserAccountByEmail(ctx context.Context, email string) (UserAccount, error) {
+	row := q.db.QueryRowContext(ctx, getActiveUserAccountByEmail, email)
+	var i UserAccount
+	err := row.Scan(
+		&i.UserID,
+		&i.CreatedAt,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.ProfileBgColor,
+		&i.FullName,
+		&i.Initials,
+		&i.ProfileAvatarUrl,
+		&i.RoleCode,
+		&i.Bio,
+		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getActiveUserAccountByUsername = `-- name: GetActiveUserAccountByUsername :one
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE username = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetActiveUserAccountByUsername(ctx context.Context, username string) (UserAccount, error) {
+	row := q.db.QueryRowContext(ctx, getActiveUserAccountByUsername, username)
+	var i UserAccount
+	err := row.Scan(
+		&i.UserID,
+		&i.CreatedAt,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.ProfileBgColor,
+		&i.FullName,
+		&i.Initials,
+		&i.ProfileAvatarUrl,
+		&i.RoleCode,
+		&i.Bio,
+		&i.Active,
+		&i.OauthProvider,
+		&i.OauthID,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getAllActiveUserAccounts = `-- name: GetAllActiveUserAccounts :many
+SELECT user_id, created_at, email, username, password_hash, profile_bg_color, full_name, initials, profile_avatar_url, role_code, bio, active, oauth_provider, oauth_id, deleted_at FROM user_account WHERE username != 'system' AND deleted_at IS NULL
+`
+
+func (q *Queries) GetAllActiveUserAccounts(ctx context.Context) ([]UserAccount, error) {
+	rows, err := q.db.QueryContext(ctx, getAllActiveUserAccounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UserAccount
+	for rows.Next() {
+		var i UserAccount
+		if err := rows.Scan(
+			&i.UserID,
+			&i.CreatedAt,
+			&i.Email,
+			&i.Username,
+			&i.PasswordHash,
+			&i.ProfileBgColor,
+			&i.FullName,
+			&i.Initials,
+			&i.ProfileAvatarUrl,
+			&i.RoleCode,
+			&i.Bio,
+			&i.Active,
+			&i.OauthProvider,
+			&i.OauthID,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getOwnedTeamsByUserID = `-- name: GetOwnedTeamsByUserID :many
+SELECT t.team_id, t.created_at, t.name, t.organization_id FROM team t
+  INNER JOIN team_member tm ON t.team_id = tm.team_id
+  WHERE tm.user_id = $1 AND tm.role_code = 'admin'
+`
+
+func (q *Queries) GetOwnedTeamsByUserID(ctx context.Context, userID uuid.UUID) ([]Team, error) {
+	rows, err := q.db.QueryContext(ctx, getOwnedTeamsByUserID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Team
+	for rows.Next() {
+		var i Team
+		if err := rows.Scan(
+			&i.TeamID,
+			&i.CreatedAt,
+			&i.Name,
+			&i.OrganizationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const doesEmailExist = `-- name: DoesEmailExist :one
+SELECT EXISTS(SELECT 1 FROM user_account WHERE email = $1 AND deleted_at IS NULL)
+`
+
+func (q *Queries) DoesEmailExist(ctx context.Context, email string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, doesEmailExist, email)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const hasPasswordForUser = `-- name: HasPasswordForUser :one
+SELECT password_hash IS NOT NULL AS has_password FROM user_account WHERE user_id = $1
+`
+
+func (q *Queries) HasPasswordForUser(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasPasswordForUser, userID)
+	var has_password bool
+	err := row.Scan(&has_password)
+	return has_password, err
+}
+

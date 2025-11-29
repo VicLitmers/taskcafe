@@ -81,12 +81,16 @@ type PersonalProject struct {
 }
 
 type Project struct {
-	ProjectID uuid.UUID    `json:"project_id"`
-	TeamID    uuid.UUID    `json:"team_id"`
-	CreatedAt time.Time    `json:"created_at"`
-	Name      string       `json:"name"`
-	PublicOn  sql.NullTime `json:"public_on"`
-	ShortID   string       `json:"short_id"`
+	ProjectID   uuid.UUID      `json:"project_id"`
+	TeamID      uuid.UUID      `json:"team_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+	Name        string         `json:"name"`
+	PublicOn    sql.NullTime   `json:"public_on"`
+	ShortID     string         `json:"short_id"`
+	Description string         `json:"description"`
+	DeletedAt   sql.NullTime   `json:"deleted_at"`
+	ArchivedAt  sql.NullTime   `json:"archived_at"`
+	OwnerID     uuid.NullUUID  `json:"owner_id"`
 }
 
 type ProjectLabel struct {
@@ -134,6 +138,11 @@ type Task struct {
 	CompletedAt sql.NullTime   `json:"completed_at"`
 	HasTime     bool           `json:"has_time"`
 	ShortID     string         `json:"short_id"`
+	Priority    string         `json:"priority"`
+	DeletedAt   sql.NullTime   `json:"deleted_at"`
+	CreatedBy   uuid.NullUUID  `json:"created_by"`
+	UpdatedBy   uuid.NullUUID  `json:"updated_by"`
+	UpdatedAt   sql.NullTime   `json:"updated_at"`
 }
 
 type TaskActivity struct {
@@ -222,10 +231,11 @@ type TaskWatcher struct {
 }
 
 type Team struct {
-	TeamID         uuid.UUID `json:"team_id"`
-	CreatedAt      time.Time `json:"created_at"`
-	Name           string    `json:"name"`
-	OrganizationID uuid.UUID `json:"organization_id"`
+	TeamID         uuid.UUID    `json:"team_id"`
+	CreatedAt      time.Time    `json:"created_at"`
+	Name           string       `json:"name"`
+	OrganizationID uuid.UUID    `json:"organization_id"`
+	DeletedAt      sql.NullTime `json:"deleted_at"`
 }
 
 type TeamMember struct {
@@ -241,7 +251,7 @@ type UserAccount struct {
 	CreatedAt        time.Time      `json:"created_at"`
 	Email            string         `json:"email"`
 	Username         string         `json:"username"`
-	PasswordHash     string         `json:"password_hash"`
+	PasswordHash     sql.NullString `json:"password_hash"`
 	ProfileBgColor   string         `json:"profile_bg_color"`
 	FullName         string         `json:"full_name"`
 	Initials         string         `json:"initials"`
@@ -249,6 +259,9 @@ type UserAccount struct {
 	RoleCode         string         `json:"role_code"`
 	Bio              string         `json:"bio"`
 	Active           bool           `json:"active"`
+	OauthProvider    sql.NullString `json:"oauth_provider"`
+	OauthID          sql.NullString `json:"oauth_id"`
+	DeletedAt        sql.NullTime   `json:"deleted_at"`
 }
 
 type UserAccountConfirmToken struct {
@@ -261,4 +274,60 @@ type UserAccountInvited struct {
 	Email                string    `json:"email"`
 	InvitedOn            time.Time `json:"invited_on"`
 	HasJoined            bool      `json:"has_joined"`
+}
+
+type PasswordResetToken struct {
+	ResetTokenID uuid.UUID `json:"reset_token_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	CreatedAt    time.Time `json:"created_at"`
+	ExpiresAt    time.Time `json:"expires_at"`
+}
+
+type TeamInvite struct {
+	TeamInviteID uuid.UUID    `json:"team_invite_id"`
+	TeamID       uuid.UUID    `json:"team_id"`
+	Email        string       `json:"email"`
+	InvitedBy    uuid.UUID    `json:"invited_by"`
+	InvitedAt    time.Time    `json:"invited_at"`
+	ExpiresAt    time.Time    `json:"expires_at"`
+	AcceptedAt   sql.NullTime `json:"accepted_at"`
+}
+
+type TeamActivity struct {
+	ActivityID   uuid.UUID       `json:"activity_id"`
+	TeamID       uuid.UUID       `json:"team_id"`
+	UserID       uuid.NullUUID   `json:"user_id"`
+	ActivityType string          `json:"activity_type"`
+	TargetUserID uuid.NullUUID   `json:"target_user_id"`
+	Metadata     json.RawMessage `json:"metadata"`
+	CreatedAt    time.Time       `json:"created_at"`
+}
+
+type ProjectFavorite struct {
+	FavoriteID  uuid.UUID `json:"favorite_id"`
+	ProjectID   uuid.UUID `json:"project_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	FavoritedAt time.Time `json:"favorited_at"`
+}
+
+type TaskHistory struct {
+	HistoryID uuid.UUID     `json:"history_id"`
+	TaskID    uuid.UUID     `json:"task_id"`
+	FieldName string        `json:"field_name"`
+	OldValue  sql.NullString `json:"old_value"`
+	NewValue  sql.NullString `json:"new_value"`
+	ChangedBy uuid.NullUUID `json:"changed_by"`
+	CreatedAt time.Time     `json:"created_at"`
+}
+
+type NotificationEnhanced struct {
+	NotificationID uuid.UUID       `json:"notification_id"`
+	UserID         uuid.UUID       `json:"user_id"`
+	Type           string          `json:"type"`
+	Title          string          `json:"title"`
+	Message        string          `json:"message"`
+	Link           sql.NullString  `json:"link"`
+	Metadata       json.RawMessage `json:"metadata"`
+	ReadAt         sql.NullTime    `json:"read_at"`
+	CreatedAt      time.Time       `json:"created_at"`
 }

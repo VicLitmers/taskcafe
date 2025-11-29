@@ -2,6 +2,7 @@ package utils
 
 import (
 	"crypto/tls"
+	"fmt"
 
 	"github.com/jordanknott/taskcafe/internal/config"
 	hermes "github.com/matcornic/hermes/v2"
@@ -12,6 +13,19 @@ type EmailInvite struct {
 	ConfirmToken string
 	FullName     string
 	To           string
+}
+
+type PasswordResetEmail struct {
+	ResetToken string
+	FullName   string
+	To         string
+}
+
+type TeamInviteEmail struct {
+	TeamName    string
+	InviterName string
+	InviteToken string
+	To          string
 }
 
 func SendEmailInvite(cfg config.EmailConfig, invite EmailInvite) error {
@@ -78,6 +92,122 @@ func SendEmailInvite(cfg config.EmailConfig, invite EmailInvite) error {
 	d.TLSConfig = &tls.Config{InsecureSkipVerify: cfg.InsecureSkipVerify}
 
 	// Now send E-Mail
+	if err := d.DialAndSend(m); err != nil {
+		return err
+	}
+	return nil
+}
+
+func SendPasswordResetEmail(cfg config.EmailConfig, resetEmail PasswordResetEmail) error {
+	h := hermes.Hermes{
+		Product: hermes.Product{
+			Name: "Taskcafe",
+			Link: cfg.SiteURL,
+			Logo: "https://github.com/JordanKnott/taskcafe/raw/master/.github/taskcafe-full.png",
+		},
+	}
+
+	email := hermes.Email{
+		Body: hermes.Body{
+			Name: resetEmail.FullName,
+			Intros: []string{
+				"You have received this email because a password reset request for your account was received.",
+			},
+			Actions: []hermes.Action{
+				{
+					Instructions: "Click the button below to reset your password. This link will expire in 1 hour:",
+					Button: hermes.Button{
+						Color:     "#7367F0",
+						TextColor: "#FFFFFF",
+						Text:      "Reset your password",
+						Link:      cfg.SiteURL + "/reset-password?token=" + resetEmail.ResetToken,
+					},
+				},
+			},
+			Outros: []string{
+				"If you did not request a password reset, no further action is required on your part.",
+				"This password reset link will expire in 1 hour.",
+			},
+		},
+	}
+
+	emailBody, err := h.GenerateHTML(email)
+	if err != nil {
+		return err
+	}
+	emailBodyPlain, err := h.GeneratePlainText(email)
+	if err != nil {
+		return err
+	}
+
+	m := gomail.NewMessage()
+	m.SetHeader("From", cfg.From)
+	m.SetHeader("To", resetEmail.To)
+	m.SetHeader("Subject", "Password Reset Request for Taskcafe")
+	m.SetBody("text/html", emailBody)
+	m.AddAlternative("text/plain", emailBodyPlain)
+
+	d := gomail.NewDialer(cfg.Host, cfg.Port, cfg.Username, cfg.Password)
+	d.TLSConfig = &tls.Config{InsecureSkipVerify: cfg.InsecureSkipVerify}
+
+	if err := d.DialAndSend(m); err != nil {
+		return err
+	}
+	return nil
+}
+
+func SendTeamInviteEmail(cfg config.EmailConfig, invite TeamInviteEmail) error {
+	h := hermes.Hermes{
+		Product: hermes.Product{
+			Name: "Taskcafe",
+			Link: cfg.SiteURL,
+			Logo: "https://github.com/JordanKnott/taskcafe/raw/master/.github/taskcafe-full.png",
+		},
+	}
+
+	email := hermes.Email{
+		Body: hermes.Body{
+			Greeting: "Hi there!",
+			Intros: []string{
+				fmt.Sprintf("%s has invited you to join the team: %s on Taskcafe.", invite.InviterName, invite.TeamName),
+			},
+			Actions: []hermes.Action{
+				{
+					Instructions: "Click the button below to accept the invitation and join the team:",
+					Button: hermes.Button{
+						Color:     "#7367F0",
+						TextColor: "#FFFFFF",
+						Text:      "Join Team",
+						Link:      cfg.SiteURL + "/teams/invite?token=" + invite.InviteToken,
+					},
+				},
+			},
+			Outros: []string{
+				"This invitation will expire in 7 days.",
+				"If you don't have an account yet, you'll be able to sign up after clicking the link.",
+			},
+		},
+	}
+
+	emailBody, err := h.GenerateHTML(email)
+	if err != nil {
+		return err
+	}
+	emailBodyPlain, err := h.GeneratePlainText(email)
+	if err != nil {
+		return err
+	}
+
+	m := gomail.NewMessage()
+	m.SetHeader("From", cfg.From)
+	m.SetHeader("To", invite.To)
+	m.SetHeader("Subject", fmt.Sprintf("You're invited to join %s on Taskcafe", invite.TeamName))
+	m.SetBody("text/html", emailBody)
+	m.AddAlternative("text/plain", emailBodyPlain)
+
+	d := gomail.NewDialer(cfg.Host, cfg.Port, cfg.Username, cfg.Password)
+	d.TLSConfig = &tls.Config{InsecureSkipVerify: cfg.InsecureSkipVerify}
+
 	if err := d.DialAndSend(m); err != nil {
 		return err
 	}

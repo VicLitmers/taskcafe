@@ -105,6 +105,14 @@ func NewRouter(dbConnection *sqlx.DB, redisClient *redis.Client, jobServer *mach
 		mux.Mount("/uploads/", http.StripPrefix("/uploads/", imgServer))
 		mux.Post("/auth/confirm", taskcafeHandler.ConfirmUser)
 		mux.Post("/auth/register", taskcafeHandler.RegisterUser)
+		
+		// Enhanced authentication endpoints
+		mux.Post("/auth/signup", taskcafeHandler.SignUpHandler)
+		mux.Post("/auth/login-email", taskcafeHandler.LoginHandlerEnhanced)
+		mux.Post("/auth/password/reset", taskcafeHandler.RequestPasswordResetHandler)
+		mux.Post("/auth/password/reset/confirm", taskcafeHandler.ConfirmPasswordResetHandler)
+		mux.Post("/auth/google", taskcafeHandler.GoogleOAuthHandler)
+		
 		mux.Get("/settings", taskcafeHandler.PublicSettings)
 		mux.Post("/logger", taskcafeHandler.HandleClientLog)
 	})
@@ -116,7 +124,60 @@ func NewRouter(dbConnection *sqlx.DB, redisClient *redis.Client, jobServer *mach
 	}
 	r.Group(func(mux chi.Router) {
 		mux.Use(auth.Middleware)
+		
+		// Token refresh endpoint
+		mux.Post("/auth/refresh", taskcafeHandler.RefreshTokenHandler)
+		
+		// User management endpoints
+		mux.Get("/users/me", taskcafeHandler.GetCurrentUserHandler)
+		mux.Put("/users/me", taskcafeHandler.UpdateProfileHandler)
+		mux.Post("/users/me/password", taskcafeHandler.ChangePasswordHandler)
+		mux.Delete("/users/me", taskcafeHandler.DeleteAccountHandler)
 		mux.Post("/users/me/avatar", taskcafeHandler.ProfileImageUpload)
+		
+		// Team management endpoints (FR-010 to FR-019)
+		mux.Post("/teams", taskcafeHandler.CreateTeamHandler)
+		mux.Get("/teams", taskcafeHandler.GetMyTeamsHandler)
+		mux.Get("/teams/{teamID}", taskcafeHandler.GetTeamDetailsHandler)
+		mux.Put("/teams/{teamID}", taskcafeHandler.UpdateTeamHandler)
+		mux.Delete("/teams/{teamID}", taskcafeHandler.DeleteTeamHandler)
+		mux.Post("/teams/{teamID}/invite", taskcafeHandler.InviteMemberHandler)
+		mux.Delete("/teams/{teamID}/members/{memberID}", taskcafeHandler.KickMemberHandler)
+		mux.Post("/teams/{teamID}/leave", taskcafeHandler.LeaveTeamHandler)
+		mux.Put("/teams/{teamID}/members/{memberID}/role", taskcafeHandler.ChangeRoleHandler)
+		mux.Post("/teams/{teamID}/transfer-owner", taskcafeHandler.TransferOwnershipHandler)
+		mux.Get("/teams/{teamID}/activity", taskcafeHandler.GetTeamActivityHandler)
+		
+		// Project management endpoints (FR-020 to FR-027)
+		mux.Post("/teams/{teamID}/projects", taskcafeHandler.CreateProjectHandler)
+		mux.Get("/teams/{teamID}/projects", taskcafeHandler.GetTeamProjectsHandler)
+		mux.Get("/projects/{projectID}", taskcafeHandler.GetProjectDetailHandler)
+		mux.Put("/projects/{projectID}", taskcafeHandler.UpdateProjectHandler)
+		mux.Delete("/projects/{projectID}", taskcafeHandler.DeleteProjectHandler)
+		mux.Post("/projects/{projectID}/archive", taskcafeHandler.ArchiveProjectHandler)
+		mux.Post("/projects/{projectID}/unarchive", taskcafeHandler.UnarchiveProjectHandler)
+		mux.Post("/projects/{projectID}/favorite", taskcafeHandler.ToggleFavoriteHandler)
+		
+		// Issue management endpoints (FR-030 to FR-039)
+		mux.Post("/projects/{projectID}/issues", taskcafeHandler.CreateIssueHandler)
+		mux.Get("/projects/{projectID}/issues", taskcafeHandler.GetProjectIssuesHandler)
+		mux.Get("/issues/{issueID}", taskcafeHandler.GetIssueDetailHandler)
+		mux.Put("/issues/{issueID}", taskcafeHandler.UpdateIssueHandler)
+		mux.Delete("/issues/{issueID}", taskcafeHandler.DeleteIssueHandler)
+		mux.Get("/issues/{issueID}/history", taskcafeHandler.GetIssueHistoryHandler)
+		
+		// Notification endpoints
+		mux.Get("/notifications", taskcafeHandler.GetNotificationsHandler)
+		mux.Get("/notifications/unread", taskcafeHandler.GetUnreadNotificationsHandler)
+		mux.Get("/notifications/unread/count", taskcafeHandler.GetUnreadCountHandler)
+		mux.Post("/notifications/{notificationID}/read", taskcafeHandler.MarkNotificationAsReadHandler)
+		mux.Post("/notifications/read", taskcafeHandler.MarkAllAsReadHandler)
+		
+		// Dashboard/Analytics endpoints
+		mux.Get("/dashboard/me", taskcafeHandler.GetPersonalDashboardHandler)
+		mux.Get("/dashboard/project/{projectID}", taskcafeHandler.GetProjectDashboardHandler)
+		mux.Get("/dashboard/team/{teamID}", taskcafeHandler.GetTeamDashboardHandler)
+		
 		mux.Mount("/graphql", graph.NewHandler(*repository, appConfig, jobQueue, redisClient))
 	})
 

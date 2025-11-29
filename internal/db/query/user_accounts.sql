@@ -103,4 +103,37 @@ DELETE FROM user_account_invited WHERE email = $1;
 -- name: DeleteConfirmTokenForEmail :exec
 DELETE FROM user_account_confirm_token WHERE email = $1;
 
+-- name: CreateUserAccountWithOAuth :one
+INSERT INTO user_account(full_name, email, username, created_at, role_code, active, oauth_provider, oauth_id, initials)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *;
+
+-- name: GetUserAccountByOAuth :one
+SELECT * FROM user_account WHERE oauth_provider = $1 AND oauth_id = $2;
+
+-- name: SoftDeleteUserAccount :one
+UPDATE user_account SET deleted_at = $2 WHERE user_id = $1 RETURNING *;
+
+-- name: GetActiveUserAccountByID :one
+SELECT * FROM user_account WHERE user_id = $1 AND deleted_at IS NULL;
+
+-- name: GetActiveUserAccountByEmail :one
+SELECT * FROM user_account WHERE email = $1 AND deleted_at IS NULL;
+
+-- name: GetActiveUserAccountByUsername :one
+SELECT * FROM user_account WHERE username = $1 AND deleted_at IS NULL;
+
+-- name: GetAllActiveUserAccounts :many
+SELECT * FROM user_account WHERE username != 'system' AND deleted_at IS NULL;
+
+-- name: GetOwnedTeamsByUserID :many
+SELECT t.* FROM team t
+  INNER JOIN team_member tm ON t.team_id = tm.team_id
+  WHERE tm.user_id = $1 AND tm.role_code = 'admin';
+
+-- name: DoesEmailExist :one
+SELECT EXISTS(SELECT 1 FROM user_account WHERE email = $1 AND deleted_at IS NULL);
+
+-- name: HasPasswordForUser :one
+SELECT password_hash IS NOT NULL AS has_password FROM user_account WHERE user_id = $1;
+
 

@@ -40,6 +40,8 @@ const (
 	SmtpUsername   = "smtp.username"
 	SmtpPassword   = "smtp.password"
 	SmtpSkipVerify = "false"
+	
+	ServerSiteURL  = "server.site_url"
 )
 
 var defaults = map[string]interface{}{
@@ -63,6 +65,7 @@ var defaults = map[string]interface{}{
 	SmtpUsername:            "",
 	SmtpPassword:            "",
 	SmtpSkipVerify:          false,
+	ServerSiteURL:           "http://localhost:3000",
 }
 
 func InitDefaults() {
@@ -202,6 +205,7 @@ func GetEmailConfig() EmailConfig {
 		Username:           viper.GetString(SmtpUsername),
 		Password:           viper.GetString(SmtpPassword),
 		InsecureSkipVerify: viper.GetBool(SmtpSkipVerify),
+		SiteURL:            viper.GetString(ServerSiteURL),
 	}
 }
 
